@@ -1,0 +1,9 @@
+{
+  "_comment": "复制为 data/presets.json 后改成你自己的常用材料目录；目录不存在会被自动忽略。",
+  "presets": [
+    {
+      "label": "示例材料（仓库自带）",
+      "path": "samples/materials"
+    }
+  ]
+}

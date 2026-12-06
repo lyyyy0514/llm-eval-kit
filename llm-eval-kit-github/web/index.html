@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>核验台 · 金融/法律大模型输出核验</title>
+<style>
+:root{
+  --ink:#1a2230; --sub:#67707f; --line:#e3e7ee; --bg:#f4f6f9; --card:#ffffff;
+  --brand:#2b4a6f; --brand-2:#3c6b9e; --pass:#0f7b57; --pass-bg:#e9f7f0;
+  --warn:#a86a00; --warn-bg:#fdf4e3; --fail:#b3261e; --fail-bg:#fdeceb; --info:#4a5568; --info-bg:#eef1f5;
+  --sh:0 1px 2px rgba(16,24,40,.06),0 8px 24px -16px rgba(16,24,40,.18);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+ font:14.5px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+ -webkit-font-smoothing:antialiased}
+a{color:var(--brand-2);text-decoration:none}
+a:hover{text-decoration:underline}
+code,.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;font-size:12px}
+
+/* ---------- 顶栏 ---------- */
+.topbar{display:flex;align-items:center;gap:16px;padding:0 22px;height:58px;background:linear-gradient(100deg,#1b3350,#2b4a6f 55%,#39628f);color:#fff;overflow:hidden}
+.topbar .brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:.5px;font-size:15.5px;white-space:nowrap;flex:none}
+.topbar .brand svg{opacity:.95}
+.chip{font-size:11.5px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.14);
+ border:1px solid rgba(255,255,255,.16);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.chip b{font-weight:700}
+.spacer{flex:1}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px}
+
+/* ---------- 布局 ---------- */
+.app{display:grid;grid-template-columns:352px minmax(0,1fr);gap:18px;padding:18px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:var(--sh)}
+.side{padding:16px 16px 18px;position:sticky;top:18px;max-height:calc(100vh - 36px);overflow:auto}
+.sec-t{font-size:11.5px;letter-spacing:1.2px;color:var(--sub);text-transform:uppercase;
+ font-weight:700;margin:16px 0 7px;display:flex;align-items:center;gap:6px}
+.sec-t:first-child{margin-top:2px}
+.sec-t .num{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;
+ background:#eef2f8;color:var(--brand);font-size:10.5px;font-weight:800}
+label.f{display:block;font-size:12.5px;color:var(--sub);margin:9px 0 4px}
+input[type=text],input[type=date],textarea{width:100%;border:1px solid var(--line);border-radius:8px;
+ padding:8px 10px;font:inherit;font-size:13px;color:var(--ink);background:#fcfdff}
+input[type=text]:focus,textarea:focus{outline:none;border-color:#8fb3d9;box-shadow:0 0 0 3px #e8f0fa}
+textarea{resize:vertical;min-height:64px;line-height:1.6}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:9px;
+ padding:10px 14px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:.15s}
+.btn.primary{background:linear-gradient(180deg,#3a6ea6,#2b4a6f);color:#fff;width:100%;
+ box-shadow:0 6px 16px -8px rgba(43,74,111,.9)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.primary:disabled{opacity:.55;cursor:not-allowed;filter:none}
+.btn.ghost{background:#f2f5f9;color:var(--brand);border:1px solid var(--line);font-size:12.5px;padding:7px 11px}
+.btn.ghost:hover{background:#e9eff7}
+.btn.mini{background:none;border:1px dashed #c6cfdc;color:var(--sub);font-size:12px;padding:5px 9px;font-weight:500}
+.btn.mini:hover{border-color:#8fb3d9;color:var(--brand)}
+.picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.tag{display:inline-flex;align-items:center;gap:6px;background:#eef3f9;border:1px solid #dce6f2;
+ border-radius:7px;padding:4px 8px;font-size:11.5px;color:#31506f;max-width:100%}
+.tag span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px}
+.tag i{cursor:pointer;color:#93a4b8;font-style:normal;font-weight:700}
+.tag i:hover{color:var(--fail)}
+.hint{font-size:11.5px;color:var(--sub);line-height:1.6;margin-top:6px}
+label.chk{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--ink);margin-top:9px;
+ background:#f7f9fc;border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer}
+label.chk input{margin:2px 0 0;accent-color:#2b4a6f}
+label.chk span{display:block;font-size:11.3px;color:var(--sub);line-height:1.5}
+label.chk span b{color:var(--brand)}
+.filebox{border:1.5px dashed #cbd5e2;border-radius:10px;padding:12px;text-align:center;cursor:pointer;
+ background:#fbfcfe;transition:.15s}
+.filebox:hover,.filebox.drag{border-color:#7ba6d4;background:#f3f8ff}
+.filebox b{display:block;font-size:13px;margin-top:2px;word-break:break-all}
+.filebox small{color:var(--sub);font-size:11.5px}
+
+/* ---------- 主区 ---------- */
+.main{min-width:0;display:flex;flex-direction:column;gap:16px}
+.empty{display:grid;place-items:center;min-height:60vh;text-align:center;padding:40px}
+.empty h2{font-size:19px;margin:14px 0 6px;font-weight:650}
+.empty p{color:var(--sub);max-width:520px;margin:0 auto;font-size:13.5px}
+.feats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:22px;max-width:640px;width:100%}
+.feat{background:#fff;border:1px solid var(--line);border-radius:11px;padding:12px 14px;text-align:left}
+.feat b{display:block;font-size:13px;margin-bottom:2px}
+.feat span{font-size:11.8px;color:var(--sub);line-height:1.55}
+
+.hero{display:flex;gap:22px;align-items:center;padding:20px 22px;flex-wrap:wrap}
+.hero .vbox{flex:1;min-width:260px}
+.hero h1{font-size:17px;margin:0 0 6px;font-weight:700;letter-spacing:.2px}
+.hero .verdict{font-size:13.6px;line-height:1.75;color:#2b3644}
+.metaline{font-size:11.8px;color:var(--sub);margin-top:8px;line-height:1.9}
+.metaline code{background:#f1f4f8;padding:1px 5px;border-radius:4px;font-size:11px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:12px}
+.kpi{background:#f8fafc;border:1px solid var(--line);border-radius:9px;padding:8px 11px}
+.kpi b{display:block;font-size:17px;letter-spacing:.3px}
+.kpi span{font-size:11px;color:var(--sub)}
+
+.tabs{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line);background:#fff;
+ border-radius:13px 13px 0 0;overflow-x:auto}
+.tab{border:0;background:none;padding:12px 13px 10px;font:inherit;font-size:13.2px;font-weight:600;
+ color:var(--sub);cursor:pointer;border-bottom:2.5px solid transparent;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.tab.on{color:var(--brand);border-bottom-color:var(--brand-2)}
+.tab .cnt{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:99px;background:#eef2f8;color:#5a6a7d}
+.tab .cnt.bad{background:var(--fail-bg);color:var(--fail)}
+.body{padding:16px 18px 22px}
+
+.dim{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #f1f3f7}
+.dim:last-child{border-bottom:0}
+.dim .nm{width:132px;font-size:13px;font-weight:600;flex:none}
+.dim .track{flex:1;height:7px;background:#edf0f5;border-radius:99px;overflow:hidden}
+.dim .track i{display:block;height:100%;border-radius:99px}
+.dim .sc{width:64px;text-align:right;font-size:14px;font-weight:700;flex:none}
+.dim .sc small{font-size:10px;color:var(--sub);font-weight:500;margin-left:3px}
+.dim .meta{width:120px;text-align:right;font-size:11px;color:var(--sub);flex:none}
+
+.item{border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin:9px 0;background:#fff}
+.item.pass{background:#fcfefd}
+.item-head{display:flex;gap:9px;align-items:flex-start}
+.pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;flex:none;margin-top:2px}
+.pass .pill{color:var(--pass);background:var(--pass-bg)}
+.warn .pill{color:var(--warn);background:var(--warn-bg)}
+.fail .pill{color:var(--fail);background:var(--fail-bg)}
+.info .pill{color:var(--info);background:var(--info-bg)}
+.item-title{font-weight:620;font-size:13.4px;line-height:1.55}
+.item-loc{font-size:11px;color:var(--sub);margin-left:6px;font-weight:400}
+.item-detail{font-size:12.8px;color:#3b4655;margin-top:3px;line-height:1.65}
+.ev{margin-top:7px;font-size:12px;color:var(--sub);line-height:1.7}
+.ev .q{background:#f7f9fc;border-left:2.5px solid #d5dde8;padding:6px 9px;border-radius:0 6px 6px 0;
+ color:#2c3849;margin:4px 0;white-space:pre-wrap;word-break:break-word}
+.ev .hash{font-family:ui-monospace,Consolas,monospace;font-size:11px;background:#f4f6fa;padding:6px 8px;
+ border-radius:6px;margin:4px 0;word-break:break-all}
+.ev .hash b{font-weight:700;color:#243447}
+.ok{color:var(--pass);font-weight:700} .no{color:var(--fail);font-weight:700}
+.df{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;margin:2px 0}
+.df .del{color:var(--fail);background:var(--fail-bg);padding:0 3px;border-radius:3px}
+.df .ins{color:var(--pass);background:var(--pass-bg);padding:0 3px;border-radius:3px}
+.sug{margin-top:7px;font-size:12.2px;background:#f1f6fc;border-radius:6px;padding:6px 9px;color:#2b4a6f}
+.muted{color:var(--sub);font-size:12.5px}
+
+table.t{width:100%;border-collapse:collapse;font-size:12.6px}
+table.t th{text-align:left;font-size:11.5px;color:var(--sub);font-weight:700;padding:7px 8px;
+ border-bottom:1.5px solid var(--line);letter-spacing:.3px}
+table.t td{padding:8px;border-bottom:1px solid #f2f4f8;vertical-align:top}
+table.t tr:hover td{background:#fbfcfe}
+table.t td.txt{line-height:1.6}
+.badge{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:99px;white-space:nowrap}
+.badge.ok{color:var(--pass);background:var(--pass-bg)}
+.badge.dead{color:var(--fail);background:var(--fail-bg)}
+.badge.soon{color:var(--warn);background:var(--warn-bg)}
+
+svg.graph{width:100%;height:auto;background:#fbfcfe;border:1px solid var(--line);border-radius:10px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--sub);margin:9px 0 2px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2.5px;margin-right:4px}
+ul.issues{margin:8px 0 0;padding-left:18px;font-size:12.8px;line-height:1.85}
+ul.issues b{font-weight:650}
+
+.srch{display:flex;gap:8px;margin-bottom:12px}
+.srch input{flex:1}
+.doclist{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:8px}
+.doc{border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:#fff;cursor:pointer}
+.doc:hover{border-color:#9dbbdd;background:#f9fcff}
+.doc b{display:block;font-size:12.6px;font-weight:620;line-height:1.45}
+.doc span{font-size:11px;color:var(--sub)}
+.reader{margin-top:12px;border:1px solid var(--line);border-radius:9px;padding:12px 14px;background:#fcfdff;
+ max-height:340px;overflow:auto;font-size:13px;line-height:1.85;white-space:pre-wrap}
+.spin{width:15px;height:15px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;
+ animation:sp .7s linear infinite;display:none}
+.busy .spin{display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:fixed;right:18px;bottom:18px;background:#1f2c3e;color:#fff;padding:10px 14px;border-radius:9px;
+ font-size:12.5px;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none;max-width:420px;z-index:9}
+.toast.on{opacity:1;transform:none}
+.err{background:var(--fail-bg);color:#7d1a15;border:1px solid #f3c9c5;border-radius:9px;padding:10px 13px;
+ font-size:12.6px;margin-top:10px;display:none}
+@media (max-width:920px){.app{grid-template-columns:1fr}.side{position:static;max-height:none}
+ .feats{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7">
+      <path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+    核验台
+  </div>
+  <div class="chip" id="corpusChip">法规库 <b>—</b></div>
+  <div class="chip" id="llmChip"><span class="dot" style="background:#4ade80"></span>模型 —</div>
+  <div class="spacer"></div>
+  <div class="chip">本地运行 · 材料不出机</div>
+</div>
+
+<div class="app">
+  <!-- ================= 左侧表单 ================= -->
+  <aside class="panel side">
+    <div class="sec-t"><span class="num">1</span>候选文书</div>
+    <div class="filebox" id="dropbox">
+      <small>拖入文件，或点击选择</small>
+      <b id="fname">未选择</b>
+      <small>docx / pdf / txt / md / xlsx</small>
+    </div>
+    <input type="file" id="file" accept=".docx,.pdf,.txt,.md,.xlsx,.csv,.html" style="display:none">
+    <label class="f">或直接填本机路径</label>
+    <input type="text" id="path" placeholder="或填本机路径，如 C:\Users\you\Documents\报告.docx">
+    <div class="picks">
+      <button class="btn mini" data-demo="A">载入含错样本</button>
+      <button class="btn mini" data-demo="B">载入规范样本</button>
+    </div>
+
+    <div class="sec-t"><span class="num">2</span>材料目录（核验引述用）</div>
+    <div class="picks" id="presets"></div>
+    <label class="f">已选目录</label>
+    <div id="matList" class="picks"><span class="muted">尚未选择 —— 真实性核验将跳过</span></div>
+    <input type="text" id="matAdd" placeholder="粘贴目录后回车，如 D:\材料\案件输入文件">
+
+    <div class="sec-t"><span class="num">3</span>核验参数</div>
+    <label class="f">资料基准日</label>
+    <input type="date" id="baseline">
+    <label class="f">事实发生日（可选，用于时间效力）</label>
+    <input type="date" id="factdate">
+    <label class="f">构成要件清单（可选，每行一项）</label>
+    <textarea id="elements" placeholder="虚假陈述行为&#10;交易因果关系&#10;损失因果关系的过错推定&#10;中介机构过错"></textarea>
+    <div class="hint" id="llmHint">大模型语义复核：默认关闭</div>
+    <label class="chk"><input type="checkbox" id="uselm"> 启用大模型语义复核
+      <span>仅处理规则判不准的引文，单次上限 <b id="budgetTxt">5000</b> tokens</span></label>
+
+    <div class="sec-t"><span class="num">4</span>执行</div>
+    <button class="btn primary" id="run"><span class="spin"></span><span id="runTxt">开始核验</span></button>
+    <div class="err" id="err"></div>
+    <div class="hint" id="log"></div>
+  </aside>
+
+  <!-- ================= 右侧结果 ================= -->
+  <main class="main">
+    <div class="panel empty" id="empty">
+      <div>
+        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#9fb0c6" stroke-width="1.3">
+          <path d="M4 5h9l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5z"/><path d="M13 5v5h5"/>
+          <path d="M8 14h6M8 17h4"/></svg>
+        <h2>把模型输出丢进来，先查它有没有编</h2>
+        <p>针对金融、财经、法律文书：核对引述是否真在材料里、引用的法条是否失效、引文与原文的指纹是否一致、
+           复杂案情的论证链有没有断口。全部在本机算，不上传。</p>
+        <div class="feats">
+          <div class="feat"><b>真实性</b><span>引号里的话，材料里到底有没有；文件名是否真实存在</span></div>
+          <div class="feat"><b>MD5 指纹</b><span>条号对不对、原文是否被改动、是否只是删减未标注</span></div>
+          <div class="feat"><b>时效性</b><span>是否援引已废止/未生效规范，施行日与事实日的先后</span></div>
+          <div class="feat"><b>论证结构</b><span>事实—规范—结论是否连得上，要件是否缺证据</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="result" style="display:none">
+      <div class="panel hero" id="hero"></div>
+      <div class="panel" style="margin-top:16px;padding:0">
+        <div class="tabs" id="tabs"></div>
+        <div class="body" id="tabbody"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
